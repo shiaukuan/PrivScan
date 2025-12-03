@@ -1,0 +1,23 @@
+{
+  "customers": [
+    {
+      "name": "陳大明先生",
+      "id": "C345678901",
+      "phone": "0923-456-789",
+      "email": "chen@test.com",
+      "address": "新北市板橋區文化路一段100號"
+    },
+    {
+      "name": "林美玲女士",
+      "id": "D456789012",
+      "phone": "0934-567-890",
+      "email": "lin.mei@mail.com"
+    }
+  ],
+  "creditCards": [
+    {
+      "holder": "黃小虎",
+      "number": "5432 1234 5678 9012"
+    }
+  ]
+}
