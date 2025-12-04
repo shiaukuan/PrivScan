@@ -14,28 +14,21 @@ const DEFAULT_RULES: Rule[] = [
   {
     id: 'id-card',
     name: '身分證字號',
-    pattern: '[A-Z][12]\\d{8}',
+    pattern: '(?<![A-Za-z0-9])[A-Z][12]\\d{8}(?![A-Za-z0-9])',
     enabled: true,
     isDefault: true,
   },
   {
     id: 'mobile-phone',
     name: '手機號碼',
-    pattern: '09\\d{2}[-\\s]?\\d{3}[-\\s]?\\d{3}',
+    pattern: '(?<![A-Za-z0-9])09\\d{2}[-\\s]?\\d{3}[-\\s]?\\d{3}(?![A-Za-z0-9])',
     enabled: true,
     isDefault: true,
   },
   {
     id: 'landline',
     name: '電話號碼（市話）',
-    pattern: '\\(?0[2-9]\\)?[-\\s]?\\d{3,4}[-\\s]?\\d{4}',
-    enabled: true,
-    isDefault: true,
-  },
-  {
-    id: 'credit-card',
-    name: '信用卡號',
-    pattern: '\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4}',
+    pattern: '(?<![A-Za-z0-9])\\(?0[2-9]\\)?[-\\s]?\\d{3,4}[-\\s]?\\d{4}(?![A-Za-z0-9])',
     enabled: true,
     isDefault: true,
   },
@@ -56,8 +49,8 @@ const DEFAULT_RULES: Rule[] = [
   {
     id: 'name',
     name: '姓名',
-    pattern: '[陳林黃張李王吳劉蔡楊許鄭謝郭洪邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴][\\u4e00-\\u9fa5]{1,3}(?:先生|小姐|女士|經理|主任|老師|醫師|律師)?',
-    enabled: true,
+    pattern: '(?<![\\u4e00-\\u9fa5])[陳林黃張李王吳劉蔡楊許鄭謝郭洪邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴][\\u4e00-\\u9fa5]{2}(?:先生|小姐|女士|經理|主任|老師|醫師|律師)?(?![\\u4e00-\\u9fa5])',
+    enabled: false,
     isDefault: true,
   },
 ];
