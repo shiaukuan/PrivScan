@@ -65,7 +65,10 @@
     "privacy",
     "scanner"
   ],
-  "author": "",
+  "author": {
+    "name": "sklee",
+    "email": "kuan9924501@gmail.com"
+  },
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^20.10.0",

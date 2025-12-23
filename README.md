@@ -342,6 +342,15 @@ A: 使用 electron-store，儲存位置依作業系統：
 - macOS: `~/Library/Application Support/privscan/config.json`
 - Linux: `~/.config/privscan/config.json`
 
+
+# 打包成linux
+### 在 Windows PowerShell 中執行
+cd C:\Users\kuan6\work\PrivScan
+
+### 使用 Node.js Docker 映像打包
+docker run --rm -v ${PWD}:/app -w /app electronuserland/builder:wine npm install
+docker run --rm -v ${PWD}:/app -w /app electronuserland/builder:wine npm run dist:linux
+
 ## 授權
 
 MIT License
