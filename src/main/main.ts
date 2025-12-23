@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import Store from 'electron-store';
 import { scanDirectory } from './scanner';
-import { Rule, ScanResult } from './types';
+import { Rule, ScanResult, FileType } from './types';
 
 const store = new Store();
 
@@ -55,6 +55,22 @@ const DEFAULT_RULES: Rule[] = [
   },
 ];
 
+// 預設檔案類型
+const DEFAULT_FILE_TYPES: FileType[] = [
+  { extension: '.docx', isDefault: true, readMode: 'office', enabled: true },
+  { extension: '.xlsx', isDefault: true, readMode: 'office', enabled: true },
+  { extension: '.pptx', isDefault: true, readMode: 'office', enabled: true },
+  { extension: '.pdf', isDefault: true, readMode: 'office', enabled: true },
+  { extension: '.doc', isDefault: true, readMode: 'office', enabled: true },
+  { extension: '.csv', isDefault: true, readMode: 'text', enabled: true },
+  { extension: '.txt', isDefault: true, readMode: 'text', enabled: true },
+  { extension: '.json', isDefault: true, readMode: 'text', enabled: true },
+  { extension: '.md', isDefault: true, readMode: 'text', enabled: true },
+  { extension: '.log', isDefault: true, readMode: 'text', enabled: true },
+  { extension: '.xml', isDefault: true, readMode: 'text', enabled: true },
+  { extension: '.html', isDefault: true, readMode: 'text', enabled: true },
+];
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -83,6 +99,11 @@ app.whenReady().then(() => {
   // 初始化預設規則
   if (!store.has('rules')) {
     store.set('rules', DEFAULT_RULES);
+  }
+
+  // 初始化預設檔案類型
+  if (!store.has('fileTypes')) {
+    store.set('fileTypes', DEFAULT_FILE_TYPES);
   }
 
   createWindow();
@@ -126,15 +147,34 @@ ipcMain.handle('reset-rules', () => {
   return DEFAULT_RULES;
 });
 
+// IPC 處理：取得檔案類型
+ipcMain.handle('get-file-types', () => {
+  return store.get('fileTypes', DEFAULT_FILE_TYPES) as FileType[];
+});
+
+// IPC 處理：儲存檔案類型
+ipcMain.handle('save-file-types', (_event, fileTypes: FileType[]) => {
+  store.set('fileTypes', fileTypes);
+  return true;
+});
+
+// IPC 處理：重設檔案類型為預設值
+ipcMain.handle('reset-file-types', () => {
+  store.set('fileTypes', DEFAULT_FILE_TYPES);
+  return DEFAULT_FILE_TYPES;
+});
+
 // IPC 處理：掃描資料夾
 ipcMain.handle('scan-folders', async (_event, folders: string[]) => {
   const rules = store.get('rules', DEFAULT_RULES) as Rule[];
   const enabledRules = rules.filter(r => r.enabled);
+  const fileTypes = store.get('fileTypes', DEFAULT_FILE_TYPES) as FileType[];
+  const enabledFileTypes = fileTypes.filter(ft => ft.enabled);
 
   const results: ScanResult[] = [];
 
   for (const folder of folders) {
-    const folderResults = await scanDirectory(folder, enabledRules, (progress) => {
+    const folderResults = await scanDirectory(folder, enabledRules, enabledFileTypes, (progress) => {
       mainWindow?.webContents.send('scan-progress', progress);
     });
     results.push(...folderResults);
@@ -157,7 +197,9 @@ ipcMain.handle('delete-file', async (_event, filePath: string) => {
 ipcMain.handle('read-file-matches', async (_event, filePath: string) => {
   const rules = store.get('rules', DEFAULT_RULES) as Rule[];
   const enabledRules = rules.filter(r => r.enabled);
+  const fileTypes = store.get('fileTypes', DEFAULT_FILE_TYPES) as FileType[];
+  const enabledFileTypes = fileTypes.filter(ft => ft.enabled);
 
-  const results = await scanDirectory(path.dirname(filePath), enabledRules, () => {}, path.basename(filePath));
+  const results = await scanDirectory(path.dirname(filePath), enabledRules, enabledFileTypes, () => {}, path.basename(filePath));
   return results.find(r => r.filePath === filePath) || null;
 });

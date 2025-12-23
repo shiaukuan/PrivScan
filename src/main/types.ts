@@ -33,3 +33,10 @@ export interface ScanProgress {
   processedFiles: number;
   totalFiles: number;
 }
+
+export interface FileType {
+  extension: string;
+  isDefault: boolean;
+  readMode: 'text' | 'office';
+  enabled: boolean;
+}

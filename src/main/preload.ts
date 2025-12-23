@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { Rule, ScanResult, ScanProgress } from './types';
+import { Rule, ScanResult, ScanProgress, FileType } from './types';
 
 contextBridge.exposeInMainWorld('electronAPI', {
   // 資料夾選擇
@@ -9,6 +9,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getRules: (): Promise<Rule[]> => ipcRenderer.invoke('get-rules'),
   saveRules: (rules: Rule[]): Promise<boolean> => ipcRenderer.invoke('save-rules', rules),
   resetRules: (): Promise<Rule[]> => ipcRenderer.invoke('reset-rules'),
+
+  // 檔案類型管理
+  getFileTypes: (): Promise<FileType[]> => ipcRenderer.invoke('get-file-types'),
+  saveFileTypes: (fileTypes: FileType[]): Promise<boolean> => ipcRenderer.invoke('save-file-types', fileTypes),
+  resetFileTypes: (): Promise<FileType[]> => ipcRenderer.invoke('reset-file-types'),
 
   // 掃描功能
   scanFolders: (folders: string[]): Promise<ScanResult[]> => ipcRenderer.invoke('scan-folders', folders),

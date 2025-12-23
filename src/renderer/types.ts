@@ -34,6 +34,13 @@ export interface ScanProgress {
   totalFiles: number;
 }
 
+export interface FileType {
+  extension: string;
+  isDefault: boolean;
+  readMode: 'text' | 'office';
+  enabled: boolean;
+}
+
 declare global {
   interface Window {
     electronAPI: {
@@ -41,6 +48,9 @@ declare global {
       getRules: () => Promise<Rule[]>;
       saveRules: (rules: Rule[]) => Promise<boolean>;
       resetRules: () => Promise<Rule[]>;
+      getFileTypes: () => Promise<FileType[]>;
+      saveFileTypes: (fileTypes: FileType[]) => Promise<boolean>;
+      resetFileTypes: () => Promise<FileType[]>;
       scanFolders: (folders: string[]) => Promise<ScanResult[]>;
       onScanProgress: (callback: (progress: ScanProgress) => void) => void;
       removeScanProgressListener: () => void;

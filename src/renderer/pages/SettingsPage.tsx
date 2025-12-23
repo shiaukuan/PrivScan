@@ -1,19 +1,81 @@
 import React, { useState, useEffect } from 'react';
-import { Rule } from '../types';
+import { Rule, FileType } from '../types';
 import { RuleEditModal } from '../components/RuleEditModal';
 
 export function SettingsPage() {
   const [rules, setRules] = useState<Rule[]>([]);
   const [editingRule, setEditingRule] = useState<Rule | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [fileTypes, setFileTypes] = useState<FileType[]>([]);
+  const [newExtension, setNewExtension] = useState('');
 
   useEffect(() => {
     loadRules();
+    loadFileTypes();
   }, []);
 
   const loadRules = async () => {
     const loadedRules = await window.electronAPI.getRules();
     setRules(loadedRules);
+  };
+
+  const loadFileTypes = async () => {
+    const loadedFileTypes = await window.electronAPI.getFileTypes();
+    setFileTypes(loadedFileTypes);
+  };
+
+  const handleToggleFileType = async (extension: string) => {
+    const updatedFileTypes = fileTypes.map((ft) =>
+      ft.extension === extension ? { ...ft, enabled: !ft.enabled } : ft
+    );
+    setFileTypes(updatedFileTypes);
+    await window.electronAPI.saveFileTypes(updatedFileTypes);
+  };
+
+  const handleAddFileType = async () => {
+    let ext = newExtension.trim().toLowerCase();
+    if (!ext) return;
+    if (!ext.startsWith('.')) {
+      ext = '.' + ext;
+    }
+
+    if (fileTypes.some((ft) => ft.extension === ext)) {
+      alert('此檔案類型已存在');
+      return;
+    }
+
+    const newFileType: FileType = {
+      extension: ext,
+      isDefault: false,
+      readMode: 'text',
+      enabled: true,
+    };
+
+    const updatedFileTypes = [...fileTypes, newFileType];
+    setFileTypes(updatedFileTypes);
+    await window.electronAPI.saveFileTypes(updatedFileTypes);
+    setNewExtension('');
+  };
+
+  const handleDeleteFileType = async (extension: string) => {
+    const ft = fileTypes.find((f) => f.extension === extension);
+    if (ft?.isDefault) {
+      alert('預設檔案類型無法刪除');
+      return;
+    }
+
+    if (!confirm(`確定要刪除 ${extension} 嗎？`)) return;
+
+    const updatedFileTypes = fileTypes.filter((f) => f.extension !== extension);
+    setFileTypes(updatedFileTypes);
+    await window.electronAPI.saveFileTypes(updatedFileTypes);
+  };
+
+  const handleResetFileTypes = async () => {
+    if (!confirm('確定要重設為預設檔案類型嗎？這將刪除所有自訂類型。')) return;
+
+    const defaultFileTypes = await window.electronAPI.resetFileTypes();
+    setFileTypes(defaultFileTypes);
   };
 
   const handleToggleRule = async (ruleId: string) => {
@@ -162,50 +224,99 @@ export function SettingsPage() {
       </div>
 
       <div className="card">
-        <h3 className="card-title" style={{ marginBottom: '1rem' }}>
-          正則表達式說明
-        </h3>
+        <div className="card-header">
+          <h3 className="card-title">掃描檔案類型設定</h3>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <button className="btn btn-secondary" onClick={handleResetFileTypes}>
+              重設為預設
+            </button>
+            <input
+              type="text"
+              placeholder=".log"
+              value={newExtension}
+              onChange={(e) => setNewExtension(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleAddFileType()}
+              style={{
+                width: '80px',
+                padding: '0.25rem 0.5rem',
+                border: '1px solid var(--border-color)',
+                borderRadius: '4px',
+              }}
+            />
+            <button className="btn btn-primary" onClick={handleAddFileType}>
+              + 新增類型
+            </button>
+          </div>
+        </div>
+
         <table className="table">
           <thead>
             <tr>
-              <th>符號</th>
-              <th>說明</th>
-              <th>範例</th>
+              <th style={{ width: '60px' }}>啟用</th>
+              <th style={{ width: '100px' }}>副檔名</th>
+              <th style={{ width: '100px' }}>讀取方式</th>
+              <th style={{ width: '80px' }}>類型</th>
+              <th style={{ width: '80px' }}>操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td><code>\d</code></td>
-              <td>任意數字 (0-9)</td>
-              <td><code>\d{'{'}4{'}'}</code> 匹配 4 個數字</td>
-            </tr>
-            <tr>
-              <td><code>[A-Z]</code></td>
-              <td>大寫字母 A-Z</td>
-              <td><code>[A-Z][12]</code> 匹配 A1, B2 等</td>
-            </tr>
-            <tr>
-              <td><code>{'{'}<em>n</em>{'}'}</code></td>
-              <td>精確匹配 n 次</td>
-              <td><code>\d{'{'}8{'}'}</code> 匹配 8 個數字</td>
-            </tr>
-            <tr>
-              <td><code>{'{'}<em>n,m</em>{'}'}</code></td>
-              <td>匹配 n 到 m 次</td>
-              <td><code>\d{'{'}3,4{'}'}</code> 匹配 3-4 個數字</td>
-            </tr>
-            <tr>
-              <td><code>[-\s]?</code></td>
-              <td>可選的分隔符</td>
-              <td>匹配連字號、空格或無分隔</td>
-            </tr>
-            <tr>
-              <td><code>[\u4e00-\u9fa5]</code></td>
-              <td>中文字符範圍</td>
-              <td>匹配任意中文字</td>
-            </tr>
+            {fileTypes.map((ft) => (
+              <tr key={ft.extension}>
+                <td>
+                  <div
+                    className={`toggle ${ft.enabled ? 'active' : ''}`}
+                    onClick={() => handleToggleFileType(ft.extension)}
+                  />
+                </td>
+                <td>
+                  <code style={{ fontSize: '0.875rem' }}>{ft.extension}</code>
+                </td>
+                <td>
+                  <span
+                    className="stats-badge"
+                    style={{
+                      background: ft.readMode === 'office'
+                        ? 'rgba(37, 99, 235, 0.1)'
+                        : 'rgba(16, 185, 129, 0.1)',
+                      color: ft.readMode === 'office' ? '#2563eb' : '#059669',
+                    }}
+                  >
+                    {ft.readMode === 'office' ? 'Office' : '純文字'}
+                  </span>
+                </td>
+                <td>
+                  <span
+                    className="stats-badge"
+                    style={{
+                      background: ft.isDefault
+                        ? 'rgba(37, 99, 235, 0.1)'
+                        : 'rgba(234, 179, 8, 0.1)',
+                      color: ft.isDefault ? '#2563eb' : '#d97706',
+                    }}
+                  >
+                    {ft.isDefault ? '預設' : '自訂'}
+                  </span>
+                </td>
+                <td>
+                  {!ft.isDefault && (
+                    <button
+                      className="btn btn-sm btn-danger"
+                      onClick={() => handleDeleteFileType(ft.extension)}
+                    >
+                      刪除
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
+
+        {fileTypes.length === 0 && (
+          <div className="empty-state">
+            <p>尚無檔案類型，請點擊「新增類型」或「重設為預設」</p>
+          </div>
+        )}
       </div>
 
       {editingRule && (

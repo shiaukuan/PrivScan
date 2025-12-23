@@ -15,6 +15,8 @@ export function ScanPage() {
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
   const [selectedFile, setSelectedFile] = useState<ScanResult | null>(null);
   const [fileToDelete, setFileToDelete] = useState<ScanResult | null>(null);
+  const [deleteThreshold, setDeleteThreshold] = useState<number>(1);
+  const [filesToBatchDelete, setFilesToBatchDelete] = useState<ScanResult[]>([]);
 
   useEffect(() => {
     window.electronAPI.onScanProgress(setProgress);
@@ -62,6 +64,38 @@ export function ScanPage() {
       alert(`刪除失敗: ${result.error}`);
     }
     setFileToDelete(null);
+  };
+
+  const handleBatchSelectDelete = () => {
+    const filesToDelete = results.filter((r) => r.totalMatches >= deleteThreshold);
+    if (filesToDelete.length === 0) {
+      alert('沒有符合條件的檔案');
+      return;
+    }
+    setFilesToBatchDelete(filesToDelete);
+  };
+
+  const handleBatchDelete = async () => {
+    if (filesToBatchDelete.length === 0) return;
+
+    const errors: string[] = [];
+    const deletedPaths: string[] = [];
+
+    for (const file of filesToBatchDelete) {
+      const result = await window.electronAPI.deleteFile(file.filePath);
+      if (result.success) {
+        deletedPaths.push(file.filePath);
+      } else {
+        errors.push(`${file.fileName}: ${result.error}`);
+      }
+    }
+
+    setResults((prev) => prev.filter((r) => !deletedPaths.includes(r.filePath)));
+    setFilesToBatchDelete([]);
+
+    if (errors.length > 0) {
+      alert(`部分檔案刪除失敗:\n${errors.join('\n')}`);
+    }
   };
 
   const sortedResults = useCallback(() => {
@@ -186,6 +220,29 @@ export function ScanPage() {
               <option value="desc">由多到少</option>
               <option value="asc">由少到多</option>
             </select>
+            <span style={{ marginLeft: '1rem', borderLeft: '1px solid var(--border-color)', paddingLeft: '1rem' }}>
+              <span className="sort-label">個資筆數 ≥</span>
+              <input
+                type="number"
+                min="1"
+                value={deleteThreshold}
+                onChange={(e) => setDeleteThreshold(Math.max(1, parseInt(e.target.value) || 1))}
+                style={{
+                  width: '60px',
+                  padding: '0.25rem 0.5rem',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '4px',
+                  marginRight: '0.5rem'
+                }}
+              />
+              <button
+                className="btn btn-danger btn-sm"
+                onClick={handleBatchSelectDelete}
+                disabled={results.length === 0}
+              >
+                全選刪除
+              </button>
+            </span>
           </div>
 
           <div>
@@ -254,9 +311,17 @@ export function ScanPage() {
 
       {fileToDelete && (
         <DeleteConfirmModal
-          fileName={fileToDelete.fileName}
+          fileNames={[fileToDelete.fileName]}
           onConfirm={handleDeleteFile}
           onCancel={() => setFileToDelete(null)}
+        />
+      )}
+
+      {filesToBatchDelete.length > 0 && (
+        <DeleteConfirmModal
+          fileNames={filesToBatchDelete.map((f) => f.fileName)}
+          onConfirm={handleBatchDelete}
+          onCancel={() => setFilesToBatchDelete([])}
         />
       )}
     </div>

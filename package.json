@@ -1,6 +1,6 @@
 {
   "name": "privscan",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "個資掃描桌面應用程式",
   "main": "dist/main/main.js",
   "scripts": {

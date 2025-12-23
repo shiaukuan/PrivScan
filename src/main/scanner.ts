@@ -1,10 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import JSZip from 'jszip';
-import { Rule, Match, RuleStats, ScanResult, ScanProgress } from './types';
-
-// 支援的檔案類型
-const SUPPORTED_EXTENSIONS = ['.docx', '.xlsx', '.pptx', '.pdf', '.csv', '.txt', '.json', '.doc'];
+import { Rule, Match, RuleStats, ScanResult, ScanProgress, FileType } from './types';
 
 /**
  * 掃描目錄
@@ -12,16 +9,20 @@ const SUPPORTED_EXTENSIONS = ['.docx', '.xlsx', '.pptx', '.pdf', '.csv', '.txt',
 export async function scanDirectory(
   dirPath: string,
   rules: Rule[],
+  fileTypes: FileType[],
   onProgress: (progress: ScanProgress) => void,
   specificFile?: string
 ): Promise<ScanResult[]> {
   const results: ScanResult[] = [];
-  const files = await getFilesRecursively(dirPath, specificFile);
+  const supportedExtensions = fileTypes.map(ft => ft.extension);
+  const fileTypeMap = new Map(fileTypes.map(ft => [ft.extension, ft]));
+  const files = await getFilesRecursively(dirPath, supportedExtensions, specificFile);
 
   for (let i = 0; i < files.length; i++) {
     const filePath = files[i];
     const fileName = path.basename(filePath);
     const ext = path.extname(filePath).toLowerCase();
+    const fileType = fileTypeMap.get(ext);
 
     onProgress({
       currentFile: fileName,
@@ -32,23 +33,31 @@ export async function scanDirectory(
     try {
       let text = '';
 
-      // 根據檔案類型處理
-      if (ext === '.docx') {
-        text = await extractDocxText(filePath);
-      } else if (ext === '.xlsx') {
-        text = await extractXlsxText(filePath);
-      } else if (ext === '.pptx') {
-        text = await extractPptxText(filePath);
-      } else if (ext === '.pdf') {
-        text = await extractPdfText(filePath);
-      } else if (['.csv', '.txt', '.json'].includes(ext)) {
-        text = await fs.promises.readFile(filePath, 'utf-8');
-      } else if (ext === '.doc') {
-        // .doc 格式較難處理，嘗試讀取純文字
+      if (fileType?.readMode === 'office') {
+        // Office 文件需要特殊解析器
+        if (ext === '.docx') {
+          text = await extractDocxText(filePath);
+        } else if (ext === '.xlsx') {
+          text = await extractXlsxText(filePath);
+        } else if (ext === '.pptx') {
+          text = await extractPptxText(filePath);
+        } else if (ext === '.pdf') {
+          text = await extractPdfText(filePath);
+        } else if (ext === '.doc') {
+          // .doc 格式較難處理，嘗試讀取純文字
+          try {
+            text = await fs.promises.readFile(filePath, 'utf-8');
+          } catch {
+            // 二進位格式，跳過
+            continue;
+          }
+        }
+      } else {
+        // 純文字檔案直接讀取
         try {
           text = await fs.promises.readFile(filePath, 'utf-8');
         } catch {
-          // 二進位格式，跳過
+          // 無法讀取，跳過
           continue;
         }
       }
@@ -79,7 +88,7 @@ export async function scanDirectory(
 /**
  * 遞迴取得所有支援的檔案
  */
-async function getFilesRecursively(dirPath: string, specificFile?: string): Promise<string[]> {
+async function getFilesRecursively(dirPath: string, supportedExtensions: string[], specificFile?: string): Promise<string[]> {
   const files: string[] = [];
 
   if (specificFile) {
@@ -103,7 +112,7 @@ async function getFilesRecursively(dirPath: string, specificFile?: string): Prom
         }
       } else if (entry.isFile()) {
         const ext = path.extname(entry.name).toLowerCase();
-        if (SUPPORTED_EXTENSIONS.includes(ext)) {
+        if (supportedExtensions.includes(ext)) {
           files.push(fullPath);
         }
       }
